@@ -4,21 +4,32 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { cn } from "@/shared/lib/cn";
-import { CheckIcon, PencilIcon, PlusIcon } from "@/ui/icons";
-import { MenuButton, NameDialog } from "@/ui/primitives";
+import { CheckIcon, PencilIcon, PlusIcon, TrashIcon } from "@/ui/icons";
+import { Button, Dialog, MenuButton, NameDialog } from "@/ui/primitives";
 
 import { useWorkspaces } from "../../hooks";
 import { type WorkspaceContext } from "../../types";
 
-type Editor = "create" | "rename" | null;
+type Editor = "create" | "rename" | "delete" | null;
 
 /** Cada espaço é uma "casa": participantes próprios e listas próprias. */
 export function WorkspaceSwitcher({ context }: { context: WorkspaceContext }) {
   const router = useRouter();
-  const { createWorkspace, renameWorkspace, saving } = useWorkspaces();
+  const { createWorkspace, renameWorkspace, deleteWorkspace, saving } = useWorkspaces();
   const [editor, setEditor] = useState<Editor>(null);
 
   const isOwner = context.role === "owner";
+  // O app sempre abre num espaço: o último não sai, só renomeia.
+  const canDelete = isOwner && context.workspaces.length > 1;
+
+  async function onDelete() {
+    const current = context.activeWorkspace.id;
+    if (!(await deleteWorkspace(current))) return;
+    setEditor(null);
+    const next = context.workspaces.find((workspace) => workspace.id !== current);
+    router.push(next ? `/?espaco=${next.id}` : "/");
+    router.refresh();
+  }
 
   async function onSubmit(name: string) {
     if (editor === "create") {
@@ -39,8 +50,8 @@ export function WorkspaceSwitcher({ context }: { context: WorkspaceContext }) {
     <>
       <MenuButton
         label={<span className="truncate">{context.activeWorkspace.name}</span>}
-        triggerClassName="text-ink-soft hover:text-jade focus-visible:text-jade gap-1"
-        chevronClassName="size-3"
+        triggerClassName="text-ink hover:text-accent focus-visible:text-accent min-h-10 gap-1.5 text-[16px] font-semibold"
+        chevronClassName="text-ink-soft size-3.5"
         menuClassName="min-w-[220px]"
       >
         {(close) => (
@@ -97,11 +108,60 @@ export function WorkspaceSwitcher({ context }: { context: WorkspaceContext }) {
                 Renomear este espaço
               </button>
             ) : null}
+            {canDelete ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  setEditor("delete");
+                }}
+                className="popover-item text-danger inline-flex items-center gap-2"
+              >
+                <TrashIcon className="size-3.5" />
+                Excluir este espaço
+              </button>
+            ) : null}
           </>
         )}
       </MenuButton>
 
-      {editor ? (
+      {editor === "delete" ? (
+        <Dialog
+          title={`Excluir “${context.activeWorkspace.name}”?`}
+          closeLabel="Cancelar"
+          onClose={() => setEditor(null)}
+        >
+          <p className="text-[14.5px] leading-relaxed">
+            {context.lists.length === 0
+              ? "O espaço não tem listas."
+              : context.lists.length === 1
+                ? "A lista deste espaço e todos os itens dela serão apagados."
+                : `As ${context.lists.length} listas deste espaço e todos os itens delas serão apagados.`}{" "}
+            Os participantes perdem o acesso. <strong>Não dá para desfazer.</strong>
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              onClick={() => setEditor(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={saving}
+              className="flex-1"
+              onClick={() => void onDelete()}
+            >
+              Excluir espaço
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
+
+      {editor === "create" || editor === "rename" ? (
         <NameDialog
           title={editor === "create" ? "Novo espaço" : "Renomear espaço"}
           placeholder="Ex: Casa da praia, Família Oshan"
@@ -109,7 +169,7 @@ export function WorkspaceSwitcher({ context }: { context: WorkspaceContext }) {
           initialValue={editor === "rename" ? context.activeWorkspace.name : ""}
           hint={
             editor === "create"
-              ? "Um espaço novo começa só com você e uma lista vazia. Convide gente depois pelo botão Participantes."
+              ? "Um espaço novo começa só com você e uma lista vazia. Convide gente depois em Perfil > Participantes."
               : undefined
           }
           submitLabel={editor === "create" ? "Criar" : "Salvar"}

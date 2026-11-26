@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { ListPage } from "@/features/lists/components";
-import { getListData, getWorkspaceContext } from "@/features/lists/queries";
+import { HomePage, ListPage } from "@/features/lists/components";
+import { getListData, getListSummaries, getWorkspaceContext } from "@/features/lists/queries";
 import { parseShareTarget } from "@/shared/lib/share-target";
 import { createClient } from "@/shared/lib/supabase/server";
 
@@ -48,7 +48,17 @@ export default async function Home({ searchParams }: HomeProps) {
     return <Aviso>Você ainda não participa de nenhuma lista. Peça um convite.</Aviso>;
   }
 
-  const data = await getListData(context.activeList.id, context.activeWorkspace.id);
+  const sharedDraft = parseShareTarget(params);
+  // Compartilhamento chega sem lista no endereço e precisa de uma para virar
+  // item; sem ele, nenhuma lista aberta é a tela dos cards.
+  const activeList = context.activeList ?? (sharedDraft ? (context.lists[0] ?? null) : null);
+
+  if (!activeList) {
+    const summaries = await getListSummaries(context.lists);
+    return <HomePage context={context} summaries={summaries} currentUserId={user.id} />;
+  }
+
+  const data = await getListData(activeList.id, context.activeWorkspace.id);
 
   if (!data) return <Aviso>Não consegui carregar os dados. Recarregue a página.</Aviso>;
 
@@ -57,11 +67,11 @@ export default async function Home({ searchParams }: HomeProps) {
       // A chave força remontar ao trocar de lista. Sem ela, `useListData`
       // mantém o estado da lista anterior: `useState(initialData)` só usa o
       // valor inicial na primeira montagem, e a navegação é client-side.
-      key={context.activeList.id}
+      key={activeList.id}
       initialData={data}
-      context={context}
+      context={{ ...context, activeList }}
       currentUserId={user.id}
-      sharedDraft={parseShareTarget(params)}
+      sharedDraft={sharedDraft}
     />
   );
 }

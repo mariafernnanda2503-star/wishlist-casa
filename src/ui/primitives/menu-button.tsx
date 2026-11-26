@@ -12,6 +12,8 @@ type MenuButtonProps = {
   triggerClassName?: string;
   chevronClassName?: string;
   menuClassName?: string;
+  /** Entra no cálculo de posição: gatilho estreito no canto não empurra o menu para fora da tela. */
+  menuMinWidth?: number;
   /** Recebe `close` para cada item poder fechar o menu ao ser escolhido. */
   children: (close: () => void) => ReactNode;
 };
@@ -28,13 +30,19 @@ export function MenuButton({
   triggerClassName,
   chevronClassName,
   menuClassName,
+  menuMinWidth,
   children,
 }: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   // `useRef` e não `useState`: um objeto `{ current }` recriado a cada render
   // faria o efeito do hook de posicionamento rodar sem parar.
   const containerRef = useRef<HTMLDivElement>(null);
-  const floatingStyle = useFloatingMenu({ open, anchorRef: containerRef, matchAnchorWidth: false });
+  const floatingStyle = useFloatingMenu({
+    open,
+    anchorRef: containerRef,
+    matchAnchorWidth: false,
+    minWidth: menuMinWidth,
+  });
 
   return (
     <div ref={containerRef} className="relative min-w-0">

@@ -71,31 +71,29 @@ export function useLists(workspaceId: string) {
   );
 
   /**
-   * Arquivar em vez de apagar: os itens continuam existindo e o histórico de
-   * preço junto. Apagar levaria tudo pelo `on delete cascade`.
+   * Apaga de verdade: itens, preços vistos e idas ao mercado vão junto pelo
+   * `on delete cascade`. Arquivar escondia a lista sem ter onde reencontrá-la,
+   * o que na prática era excluir sem poder desfazer — só que sem dizer.
    */
-  const archiveList = useCallback(
+  const deleteList = useCallback(
     async (listId: string) => {
       if (saving) return false;
 
       setSaving(true);
-      const { error } = await supabase
-        .from("lists")
-        .update({ archived_at: new Date().toISOString() })
-        .eq("id", listId);
+      const { data, error } = await supabase.from("lists").delete().eq("id", listId).select("id");
       setSaving(false);
 
-      if (error) {
-        feedback.error("Não consegui arquivar a lista.", {
-          event: "list.archive_failed",
-          error,
+      if (error || !data?.length) {
+        feedback.error("Não consegui excluir a lista.", {
+          event: "list.delete_failed",
+          error: error ?? new Error("nenhuma linha apagada"),
           context: { listId },
         });
         return false;
       }
 
-      feedback.success("Lista arquivada.", {
-        event: "list.archive_succeeded",
+      feedback.success("Lista excluída.", {
+        event: "list.delete_succeeded",
         context: { listId },
       });
       return true;
@@ -103,5 +101,5 @@ export function useLists(workspaceId: string) {
     [supabase, saving],
   );
 
-  return { createList, renameList, archiveList, saving };
+  return { createList, renameList, deleteList, saving };
 }

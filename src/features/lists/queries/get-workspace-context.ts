@@ -62,14 +62,7 @@ export async function getWorkspaceContext(params: {
   if (!workspace) return null;
 
   const lists = allLists.filter((list) => list.workspace_id === workspace.id);
-  const activeList = requestedList?.workspace_id === workspace.id ? requestedList : lists[0];
-
-  // Um trigger garante que todo workspace nasce com uma lista; chegar aqui sem
-  // nenhuma significa que as listas foram arquivadas por fora do app.
-  if (!activeList) {
-    logger.warn("workspace.without_lists", { workspaceId: workspace.id });
-    return null;
-  }
+  const activeList = requestedList?.workspace_id === workspace.id ? requestedList : null;
 
   return {
     workspaces: memberships.flatMap((entry) => (entry.workspaces ? [entry.workspaces] : [])),

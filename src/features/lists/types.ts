@@ -27,11 +27,25 @@ export type WorkspaceContext = {
   workspaces: Workspace[];
   activeWorkspace: Workspace;
   lists: List[];
-  activeList: List;
+  /** Nulo na tela inicial do espaço, onde as listas aparecem em cards. */
+  activeList: List | null;
   /** Quem participa do espaço — é o que dá nome aos uuids de autoria. */
   profiles: Profile[];
   /** `owner` pode gerenciar participantes e apagar o workspace. */
   role: "owner" | "member";
+};
+
+/** Contexto com uma lista aberta — o que a tela da lista exige. */
+export type ListContext = WorkspaceContext & { activeList: List };
+
+/** O que o card de uma lista mostra na tela inicial do espaço. */
+export type ListSummary = {
+  pendingCount: number;
+  acquiredCount: number;
+  /** Custo do que falta, no preço mais recente conhecido. */
+  remaining: number;
+  /** Só na lista de mercado. */
+  lastTrip: { shoppedAt: string; total: number | null } | null;
 };
 
 export type Priority = "alta" | "media" | "baixa";

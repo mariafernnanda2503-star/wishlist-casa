@@ -84,5 +84,37 @@ export function useWorkspaces() {
     [supabase, saving],
   );
 
-  return { createWorkspace, renameWorkspace, saving };
+  /**
+   * Apaga de verdade: listas, itens, preços e convites vão junto (cascata no
+   * banco). Só o dono consegue — a policy filtra, então zero linhas apagadas
+   * quer dizer "não tinha permissão", não sucesso.
+   */
+  const deleteWorkspace = useCallback(
+    async (workspaceId: string) => {
+      if (saving) return false;
+
+      setSaving(true);
+      const { data, error } = await supabase
+        .from("workspaces")
+        .delete()
+        .eq("id", workspaceId)
+        .select("id");
+      setSaving(false);
+
+      if (error || !data?.length) {
+        feedback.error("Não consegui excluir o espaço.", {
+          event: "workspace.delete_failed",
+          error: error ?? new Error("nenhuma linha apagada"),
+          context: { workspaceId },
+        });
+        return false;
+      }
+
+      feedback.success("Espaço excluído.", { event: "workspace.delete_succeeded" });
+      return true;
+    },
+    [supabase, saving],
+  );
+
+  return { createWorkspace, renameWorkspace, deleteWorkspace, saving };
 }

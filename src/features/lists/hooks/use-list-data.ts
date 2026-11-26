@@ -48,6 +48,7 @@ export function useListData(initialData: ListData, listId: string, workspaceId: 
     createGroup: taxonomies.createGroup,
     createType: taxonomies.createType,
     createWanter: taxonomies.createWanter,
+    manageTaxonomy: taxonomies.manage,
     // Fechar a ida ao mercado mexe em todos os itens de uma vez, por dentro do
     // banco; nenhuma escrita local sabe disso, então a tela recarrega.
     reloadItems: items.reload,

@@ -12,6 +12,8 @@ export type GroupTotal = {
   /** Quanto já foi gasto com o que saiu da lista. */
   spent: number;
   itemCount: number;
+  /** Quantos desses itens já foram comprados/adquiridos — a base do progresso visual. */
+  acquiredCount: number;
 };
 
 export type Totals = {
@@ -56,11 +58,12 @@ export function computeTotals(items: Item[], groups: Group[], summaries: PriceSu
 
     const created: GroupTotal = {
       groupId,
-      groupName: groupId === null ? "Sem grupo" : (groupNameById.get(groupId) ?? "Sem grupo"),
+      groupName: groupId === null ? "Sem área" : (groupNameById.get(groupId) ?? "Sem área"),
       remaining: 0,
       remainingAtBest: 0,
       spent: 0,
       itemCount: 0,
+      acquiredCount: 0,
     };
     buckets.set(key, created);
     return created;
@@ -83,6 +86,7 @@ export function computeTotals(items: Item[], groups: Group[], summaries: PriceSu
     bucket.itemCount += 1;
 
     if (isAcquired(item.status)) {
+      bucket.acquiredCount += 1;
       const paid = paidPrice(item, summary);
       if (paid !== null) {
         const value = paid * item.quantity;

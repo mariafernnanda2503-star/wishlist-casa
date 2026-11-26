@@ -140,8 +140,8 @@ export function ItemTable({
             />
             <SortableHead label="Produto" sortKey="name" sort={sort} onSort={handleSort} />
             <SortableHead label="Prioridade" sortKey="priority" sort={sort} onSort={handleSort} />
-            <SortableHead label="Grupo" sortKey="group" sort={sort} onSort={handleSort} />
-            <SortableHead label="Tipo" sortKey="type" sort={sort} onSort={handleSort} />
+            <SortableHead label="Área" sortKey="group" sort={sort} onSort={handleSort} />
+            <SortableHead label="Categoria" sortKey="type" sort={sort} onSort={handleSort} />
             <SortableHead label="Qtd" sortKey="quantity" sort={sort} onSort={handleSort} />
             <SortableHead label="Preço" sortKey="price" sort={sort} onSort={handleSort} />
             <th className={cn(HEAD_CELL, "px-3 pt-2.5 pb-3 last:pr-3.5")}>Link</th>

@@ -2,17 +2,11 @@
 
 import { useState } from "react";
 
-import { ChartLineIcon, HistoryIcon, InfoIcon, LinkIcon, PencilIcon, TrashIcon } from "@/ui/icons";
-import { Button, Drawer, IconAction } from "@/ui/primitives";
+import { cn } from "@/shared/lib/cn";
+import { ChartLineIcon, ChevronDownIcon, LinkIcon, TrashIcon } from "@/ui/icons";
+import { Drawer } from "@/ui/primitives";
 
-import {
-  formatPrice,
-  formatQuantity,
-  isAcquired,
-  priceToInput,
-  PRIORITY_LABEL,
-  PRIORITY_TAG_CLASS,
-} from "../../lib";
+import { createActorLookup, priceToInput } from "../../lib";
 import { type ItemFormValues } from "../../schemas";
 import {
   type Group,
@@ -24,10 +18,8 @@ import {
   type Profile,
 } from "../../types";
 import { PriceHistorySection } from "../prices/price-history-section";
-import { Tag } from "../tag";
 
 import { ItemForm } from "./item-form";
-import { ItemTimeline } from "./item-timeline";
 
 type ItemDetailsDrawerProps = {
   item: Item;
@@ -35,8 +27,6 @@ type ItemDetailsDrawerProps = {
   types: ItemType[];
   wanters: Wanter[];
   kind: ListKind;
-  groupName: string;
-  typeName: string;
   profiles: Profile[];
   currentUserId: string;
   onClose: () => void;
@@ -47,16 +37,12 @@ type ItemDetailsDrawerProps = {
   onDelete: () => void;
 };
 
-const DETAIL_LABEL =
-  "text-ink-soft mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase";
-
-type DetailsSection = "summary" | "prices" | "history";
-
-const SECTION_LABEL: Record<DetailsSection, string> = {
-  summary: "Resumo do item",
-  prices: "Preços vistos",
-  history: "Histórico",
-};
+const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
 
 function toFormValues(item: Item): ItemFormValues {
   return {
@@ -74,14 +60,17 @@ function toFormValues(item: Item): ItemFormValues {
   };
 }
 
+/**
+ * Tocar no item abre direto a edição: o resumo repetia o que a linha da lista
+ * já mostra e custava um toque a mais. Preços vistos ficam numa linha que
+ * expande — valem para o item caro que se está esperando baixar, não para todos.
+ */
 export function ItemDetailsDrawer({
   item,
   groups,
   types,
   wanters,
   kind,
-  groupName,
-  typeName,
   profiles,
   currentUserId,
   onClose,
@@ -91,221 +80,88 @@ export function ItemDetailsDrawer({
   onCreateWanter,
   onDelete,
 }: ItemDetailsDrawerProps) {
-  const wanterNames = wanters.flatMap((wanter) =>
-    item.wanter_ids.includes(wanter.id) ? [wanter.name] : [],
-  );
-  const [editing, setEditing] = useState(false);
-  const [section, setSection] = useState<DetailsSection>("summary");
-  const [timelineVersion, setTimelineVersion] = useState(0);
-  const purchased = isAcquired(item.status);
+  const [pricesOpen, setPricesOpen] = useState(false);
+  const actor = createActorLookup(profiles, currentUserId);
 
   async function handleSave(draft: ItemDraft) {
-    const saved = await onSave(item.id, draft);
-    if (saved) setEditing(false);
+    if (await onSave(item.id, draft)) onClose();
   }
+
+  const added = `Adicionado por ${actor(item.created_by)} em ${dateFormatter.format(new Date(item.created_at))}`;
+  const bought = item.purchased_at
+    ? `Comprado por ${actor(item.purchased_by)} em ${dateFormatter.format(new Date(item.purchased_at))}`
+    : null;
 
   return (
     <Drawer
-      title={editing ? "Editar item" : item.name}
-      eyebrow={editing ? item.name : SECTION_LABEL[section]}
-      closeLabel="Fechar detalhes"
+      title={item.name}
+      eyebrow={kind === "shopping" ? "Item do mercado" : "Item da lista"}
+      closeLabel="Fechar item"
       onClose={onClose}
-      navigation={
-        editing ? undefined : (
-          <nav
-            aria-label="Seções do item"
-            className="flex h-fit items-center justify-center gap-2 sm:flex-col sm:justify-start"
-          >
-            <IconAction
-              active={section === "summary"}
-              aria-label="Abrir resumo"
-              aria-current={section === "summary" ? "page" : undefined}
-              tooltip="Resumo"
-              onClick={() => setSection("summary")}
-              className="hover:-translate-x-0.5 max-sm:hover:translate-x-0 max-sm:hover:-translate-y-0.5"
-            >
-              <InfoIcon />
-            </IconAction>
-            <IconAction
-              active={section === "prices"}
-              aria-label="Abrir preços vistos"
-              aria-current={section === "prices" ? "page" : undefined}
-              tooltip="Preços vistos"
-              onClick={() => setSection("prices")}
-              className="hover:-translate-x-0.5 max-sm:hover:translate-x-0 max-sm:hover:-translate-y-0.5"
-            >
-              <ChartLineIcon />
-            </IconAction>
-            <IconAction
-              active={section === "history"}
-              aria-label="Abrir histórico"
-              aria-current={section === "history" ? "page" : undefined}
-              tooltip="Histórico"
-              onClick={() => setSection("history")}
-              className="hover:-translate-x-0.5 max-sm:hover:translate-x-0 max-sm:hover:-translate-y-0.5"
-            >
-              <HistoryIcon />
-            </IconAction>
-          </nav>
-        )
-      }
-      footer={
-        editing ? undefined : (
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setEditing(true)}
-              className="text-edit hover:text-edit inline-flex items-center justify-center gap-2 max-sm:flex-1 sm:min-w-28"
-            >
-              <PencilIcon />
-              Editar
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onDelete}
-              className="text-danger hover:text-danger inline-flex items-center justify-center gap-2 max-sm:flex-1 sm:min-w-28"
-            >
-              <TrashIcon />
-              Excluir
-            </Button>
-          </>
-        )
-      }
     >
-      {editing ? (
+      <div className="flex flex-col gap-4">
         <ItemForm
+          key={item.id}
+          showPriceTarget
           groups={groups}
           types={types}
           wanters={wanters}
           kind={kind}
           initialValues={toFormValues(item)}
-          submitLabel="Salvar alterações"
-          focusNameOnMount
-          onCancel={() => setEditing(false)}
+          submitLabel="Salvar"
           onSubmit={handleSave}
           onCreateGroup={onCreateGroup}
           onCreateType={onCreateType}
           onCreateWanter={onCreateWanter}
         />
-      ) : (
-        <div>
-          {section === "summary" ? (
-            <div className="space-y-4 sm:space-y-5">
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1.05fr)_minmax(220px,0.95fr)] sm:gap-4">
-                <section className="bg-surface-alt shadow-control flex min-h-28 items-end justify-between gap-4 rounded-[8px] px-4 py-3.5 sm:min-h-full sm:flex-col sm:items-start sm:justify-between sm:px-5 sm:py-4">
-                  <div>
-                    <span className={DETAIL_LABEL}>Preço estimado</span>
-                    <strong className="text-jade text-2xl font-semibold tabular-nums sm:text-3xl">
-                      {formatPrice(item.price)}
-                    </strong>
-                  </div>
-                  <div className="text-right sm:text-left">
-                    <span className={DETAIL_LABEL}>Quantidade</span>
-                    <strong className="text-lg font-semibold tabular-nums">
-                      {formatQuantity(item.quantity, item.unit)}
-                    </strong>
-                  </div>
-                </section>
 
-                <dl className="bg-line shadow-control grid grid-cols-2 gap-px overflow-hidden rounded-[8px]">
-                  <div className="bg-surface-alt px-3 py-2.5">
-                    <dt className={DETAIL_LABEL}>Status</dt>
-                    <dd>
-                      <Tag
-                        className={
-                          purchased
-                            ? "bg-success-soft text-success"
-                            : "bg-priority-media-soft text-priority-media"
-                        }
-                      >
-                        {purchased ? "Comprado" : "Pendente"}
-                      </Tag>
-                    </dd>
-                  </div>
-                  <div className="bg-surface-alt px-3 py-2.5">
-                    <dt className={DETAIL_LABEL}>Prioridade</dt>
-                    <dd>
-                      <Tag className={PRIORITY_TAG_CLASS[item.priority]}>
-                        {PRIORITY_LABEL[item.priority]}
-                      </Tag>
-                    </dd>
-                  </div>
-                  <div className="bg-surface-alt col-span-2 px-3 py-2.5">
-                    <dt className={DETAIL_LABEL}>Grupo</dt>
-                    <dd>
-                      <Tag className="bg-jade-soft text-jade">{groupName}</Tag>
-                    </dd>
-                  </div>
-                  <div className="bg-surface-alt col-span-2 px-3 py-2.5">
-                    <dt className={DETAIL_LABEL}>Tipo</dt>
-                    <dd>
-                      <Tag className="bg-type-soft text-type">{typeName}</Tag>
-                    </dd>
-                  </div>
-                  {kind === "shopping" ? null : (
-                    <div className="bg-surface-alt col-span-2 px-3 py-2.5">
-                      <dt className={DETAIL_LABEL}>Quem quer</dt>
-                      <dd className="flex flex-wrap gap-1">
-                        {wanterNames.length === 0 ? (
-                          <span className="text-ink-soft text-sm">Ninguém em particular</span>
-                        ) : (
-                          wanterNames.map((name) => (
-                            <Tag key={name} className="bg-wanter-soft text-wanter">
-                              {name}
-                            </Tag>
-                          ))
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-              </div>
+        {item.link ? (
+          <a
+            href={item.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-jade inline-flex items-center gap-1.5 self-start px-1 text-[13.5px] font-medium underline-offset-2 hover:underline"
+          >
+            <LinkIcon className="size-[15px]" />
+            Abrir na loja
+          </a>
+        ) : null}
 
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                <section className="min-w-0">
-                  <h3 className={DETAIL_LABEL}>Nota</h3>
-                  <p className={item.note ? "text-sm leading-6" : "text-ink-soft text-sm"}>
-                    {item.note ?? "Nenhuma nota adicionada."}
-                  </p>
-                </section>
-
-                {item.link ? (
-                  <section>
-                    <h3 className={DETAIL_LABEL}>Link</h3>
-                    <a
-                      href={item.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="bg-surface-alt text-jade shadow-control hover:bg-surface hover:shadow-control-hover focus-visible:shadow-control-focus inline-flex items-center justify-center gap-2 rounded-[6px] px-3 pt-2 pb-2.5 text-sm font-medium focus-visible:outline-none max-sm:w-full"
-                    >
-                      <LinkIcon />
-                      Abrir página do produto
-                    </a>
-                  </section>
-                ) : null}
-              </div>
+        <section className="border-line border-t pt-2">
+          <button
+            type="button"
+            aria-expanded={pricesOpen}
+            onClick={() => setPricesOpen((open) => !open)}
+            className="text-ink-soft hover:text-ink flex min-h-10 w-full cursor-pointer items-center gap-2 px-1 text-[13.5px] font-medium"
+          >
+            <ChartLineIcon className="size-[15px]" />
+            <span className="flex-1 text-left">Preços vistos</span>
+            <ChevronDownIcon
+              className={cn("size-3 transition-transform duration-100", pricesOpen && "rotate-180")}
+            />
+          </button>
+          {pricesOpen ? (
+            <div className="pt-2">
+              <PriceHistorySection item={item} onRegistered={() => undefined} />
             </div>
           ) : null}
+        </section>
 
-          {section === "prices" ? (
-            <PriceHistorySection
-              item={item}
-              onRegistered={() => setTimelineVersion((current) => current + 1)}
-            />
-          ) : null}
-
-          {section === "history" ? (
-            <ItemTimeline
-              itemId={item.id}
-              profiles={profiles}
-              currentUserId={currentUserId}
-              refreshKey={timelineVersion}
-            />
-          ) : null}
-        </div>
-      )}
+        <footer className="border-line text-ink-soft flex items-end justify-between gap-3 border-t px-1 pt-3 text-[12px] leading-snug">
+          <p>
+            {added}
+            {bought ? <span className="block">{bought}</span> : null}
+          </p>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="text-danger inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 text-[13px] font-medium hover:underline"
+          >
+            <TrashIcon className="size-[14px]" />
+            Excluir
+          </button>
+        </footer>
+      </div>
     </Drawer>
   );
 }

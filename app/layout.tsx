@@ -15,7 +15,7 @@ const googleSans = Google_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Wishlist da Casa",
+  title: "WishListinha",
   description: "Lista de compras compartilhada da casa.",
   // O manifest é o que habilita instalar como app e receber compartilhamentos.
   manifest: "/manifest.webmanifest",

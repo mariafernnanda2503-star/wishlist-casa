@@ -1,6 +1,6 @@
 {
-  "name": "Wishlist da Casa",
-  "short_name": "Wishlist",
+  "name": "WishListinha",
+  "short_name": "WishListinha",
   "description": "Lista de desejos compartilhada.",
   "start_url": "/",
   "scope": "/",

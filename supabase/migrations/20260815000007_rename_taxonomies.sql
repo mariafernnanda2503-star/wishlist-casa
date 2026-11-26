@@ -18,13 +18,15 @@ alter table items rename column area_id to group_id;
 alter table items rename column category_id to type_id;
 
 -- ─── Nomes que o rename não acompanha ───────────────────────────────────────
-alter index items_area_id_idx rename to items_group_id_idx;
-alter index items_category_id_idx rename to items_type_id_idx;
+-- `if exists`: bancos criados fora do fluxo de migration (SQL Editor manual)
+-- podem não ter esses índices com esse nome exato.
+alter index if exists items_area_id_idx rename to items_group_id_idx;
+alter index if exists items_category_id_idx rename to items_type_id_idx;
 
-alter index areas_pkey rename to item_groups_pkey;
-alter index areas_name_key rename to item_groups_name_key;
-alter index categories_pkey rename to item_types_pkey;
-alter index categories_name_key rename to item_types_name_key;
+alter index if exists areas_pkey rename to item_groups_pkey;
+alter index if exists areas_name_key rename to item_groups_name_key;
+alter index if exists categories_pkey rename to item_types_pkey;
+alter index if exists categories_name_key rename to item_types_name_key;
 
 alter table items rename constraint items_area_id_fkey to items_group_id_fkey;
 alter table items rename constraint items_category_id_fkey to items_type_id_fkey;
